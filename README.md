@@ -5,7 +5,7 @@
 Which one is working, which one is waiting for you, and are you about to hit your
 limit? The panel sits beside your chat and answers all three at a glance.
 
-<img src="docs/panel.png" width="440" alt="The panel: chats grouped by project with their status, usage limits, and the selected chat's context and changed files">
+![The panel: chats grouped by project with their status, usage limits, and the selected chat's context and changed files](docs/panel.png)
 
 *Sample data.*
 
