@@ -1,0 +1,30 @@
+{
+  "name": "sideglance",
+  "version": "1.0.0",
+  "description": "A small side panel for Claude Code: every session and its status, your usage limits, and changed files. Uses no tokens.",
+  "author": { "name": "Harsh Nandwana" },
+  "license": "MIT",
+  "keywords": ["sessions", "agents", "status", "usage", "panel"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "alerts": {
+      "type": "boolean",
+      "title": "Alerts",
+      "description": "Show a message when another session starts waiting for you",
+      "default": true
+    },
+    "sound": {
+      "type": "boolean",
+      "title": "Alert sound",
+      "description": "Play a short sound when a session starts waiting for you",
+      "default": true
+    },
+    "refreshSeconds": {
+      "type": "string",
+      "title": "Refresh every (seconds)",
+      "description": "How often the visible panel updates",
+      "options": ["3", "5", "10", "30"],
+      "default": "3"
+    }
+  }
+}

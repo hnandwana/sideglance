@@ -1,0 +1,6 @@
+{
+  "name": "sideglance",
+  "description": "A small side panel for Claude Code: every session and its status, your usage limits, and changed files.",
+  "owner": { "name": "Harsh Nandwana" },
+  "plugins": [{ "name": "sideglance", "source": "./" }]
+}
