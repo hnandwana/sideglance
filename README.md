@@ -1,134 +1,142 @@
-# Sideglance for Claude Code
+# Sideglance
 
-**See every Claude Code chat in one small panel, without using a single token.**
+A side panel for Claude Code that shows all your open chats: which are working, which
+are done, and which are waiting for you.
 
-Which one is working, which one is waiting for you, and are you about to hit your
-limit? The panel sits beside your chat and answers all three at a glance.
+![Claude Code with a chat on the left and Sideglance on the right, listing three chats, usage limits and changed files](docs/overview.png)
 
-![The panel: chats grouped by project with their status, usage limits, and the selected chat's context and changed files](docs/panel.png)
+It also shows how close you are to your usage limits, how full a chat's context is, and
+which files have changed. It never calls a model, so it uses no tokens.
 
-*Sample data.*
-
-- **Uses no tokens.** It never calls a model.
-- **Private.** It makes no network requests. Everything stays on your computer.
-- **Read-only.** It never changes your code or your sessions.
+(The chats and numbers in these screenshots are made up.)
 
 ## Install
 
-You need a recent version of Claude Code (built and tested on 2.1.358, macOS).
-In a Claude Code terminal, type:
+In Claude Code, type:
 
 ```
 /plugin install sideglance --marketplace hnandwana/sideglance
 ```
 
-The panel opens by itself in a wide window (144 columns or more). In a smaller
-one, type `/sideglance`. Under 110 columns it sits above the message box.
+Then type `/reload-plugins` in any chat that was already open.
 
-Claude Code may warn that the plugin "may approve or rewrite" tool calls because
-it could not check this automatically. It does not: see [SECURITY.md](SECURITY.md).
+If Claude Code warns that the plugin "may approve or rewrite" tool calls, that is because
+it can't check this kind of plugin automatically. Sideglance passes every call on unchanged.
+[SECURITY.md](SECURITY.md) lists everything it runs and stores.
 
-## Use
+Built and tested on macOS with Claude Code 2.1.358. I haven't tried Windows or Linux yet;
+if you do, please open an issue and say how it went.
 
-Click a session to see its context and the changed files in its project. Everything below
-the second `›` belongs to the selected session, and `this chat` marks the one in this terminal.
+## Where the panel appears
+
+**Beside the chat**, as above, if Claude Code is in fullscreen mode and the window is at
+least 144 columns wide. To turn fullscreen mode on, type `/tui fullscreen`.
+
+**Above the message box** otherwise:
+
+![The panel in a smaller window, in a box above the message box](docs/small-window.png)
+
+If it doesn't open by itself, type `/sideglance`. Once you have done that, it fits beside the
+chat from 110 columns.
+
+## Reading the panel
+
+![The panel on its own](docs/panel.png)
+
+**Agents** lists your chats by project. `this chat` is the one in this terminal. A working
+chat also shows what it is doing.
 
 | Status | Meaning |
 |---|---|
-| `working` | Busy right now |
-| `needs you` | Waiting for your permission or an answer |
-| `replied` | Has answered; your turn |
+| `working` | Busy |
+| `needs you` | Waiting for a permission or an answer |
+| `replied` | Finished its reply; your turn |
 | `finished` | A background task is done |
-| `failed` / `stopped` | A background task ended early |
+| `failed`, `stopped` | A background task ended early |
 
-Under a working session you see its latest action. Sessions that were open before
-you installed the panel need `/reload-plugins` to share it.
+**Usage** is for your whole account. "may run out in 1h 45m" is an estimate: it appears when,
+at your pace so far, you would hit the limit before it resets.
 
-With the keyboard:
+**The chat marked `›`** is the selected one. Below it are its context and the files changed
+in its project since the last commit: `+` new, `~` edited, `-` deleted, `>` renamed.
 
-| Key | What it does |
+To select another chat, click it (fullscreen mode only) or use the keyboard:
+
+| Key | |
 |---|---|
-| `Ctrl+X` then `Tab` | Enters the panel |
-| `↑` `↓` | Move between sessions; past the last one they scroll a long panel |
-| `Enter` | Selects the session |
-| `Esc` | Goes back to your chat |
+| `Ctrl+X`, then `Tab` | Go to the panel |
+| `↑` `↓` | Move between chats, then scroll |
+| `Enter` | Select |
+| `Esc` | Back to the message box |
 
-The 5-hour and weekly limits are for your whole account. Context belongs to one chat,
-and says "not known yet" until that chat has replied with the panel installed.
+## Alerts
 
-| File mark | Meaning |
-|---|---|
-| `+` | New |
-| `~` | Edited |
-| `-` | Deleted |
-| `>` | Renamed |
+When another chat starts waiting for you, a message appears and a short sound plays (the
+sound is macOS only). With several terminals open, only one of them alerts you.
+
+![A message saying "Write tests needs you" next to the panel](docs/alert.png)
 
 ## Settings
 
-Change these in `/config`:
+Type `/config` and look for these:
 
-| Setting | Default | What it does |
+| Setting | Default | |
 |---|---|---|
-| Alerts | on | Shows a message when another session starts waiting for you |
-| Alert sound | on | Plays a short sound when any session does, this one included (macOS) |
-| Refresh every | 3 seconds | 3, 5, 10 or 30 |
+| Alerts | on | The message |
+| Alert sound | on | The sound. It also plays when this chat needs you |
+| Refresh every | 5 seconds | Any number from 3 to 60 |
 
-## Performance
+You can also set the refresh speed while installing, from your shell:
 
-Measured on one Mac with three other sessions open and the default 3-second refresh:
+```
+claude plugin install sideglance --marketplace hnandwana/sideglance --config refreshSeconds=10
+```
 
-| Idle Claude Code | CPU, of one core | Memory |
+## How much it uses
+
+Measured on one Mac with Claude Code idle and one small project:
+
+| Refresh every | CPU, of one core | Memory |
 |---|---|---|
-| Without the panel | 0.3% | about 220 MB |
-| With the panel visible | about 3% | about 250 MB |
+| No panel | about 0.1% | about 190 MB |
+| 3 seconds | about 3% | about 220 MB |
+| 5 seconds | about 2% | about 220 MB |
+| 7 seconds | under 2% | about 220 MB |
 
-- Each terminal with a visible panel does its own checks. A hidden panel does none.
-- Checking Git took about 75 ms in a test project of 30,000 files. When a check takes
-  over 0.3 seconds, the panel waits ten times as long before the next one.
-- To use less, raise "Refresh every" in `/config`.
+Each terminal with the panel showing does its own checks. A hidden panel does none, so it
+doesn't alert you either. If Git is slow in a large project, the panel checks it less often.
 
-## Good to know
+## Things that may look odd
 
-- Changed files come from Git, so the project must be a Git repository. The list
-  is everything changed since the last commit there, whoever changed it, not only Claude's edits.
-  Chats in the same folder show the same list. Start one with `claude -w name` to give it
-  its own copy of the project.
-- Usage may be missing until the chat's first reply, and updates as you use that chat.
-  Limits are shown only on plans that report them.
-- "may run out in 45m" under a limit is an estimate from your average pace since the last
-  reset. It stays hidden early on, and when the limit should last.
-- Alerts and updates run only while the panel is visible.
-- In a very large repository the file list updates less often, to stay light.
-- With several terminals open, an alert shows in one of them.
-- Tested on macOS only so far. Reports from Windows and Linux are welcome.
-- There is no "percent done" or time left. Claude does not know, so it would be a guess.
+- **Two chats show the same files.** They are in the same folder, and Git tracks the folder,
+  not the chat. Start a chat with `claude -w name` to give it its own copy.
+- **Files you changed yourself are listed.** The panel shows everything since the last commit.
+- **No files at all.** The project isn't in Git.
+- **No usage limits.** They appear after the chat's first reply, and only on plans that have them.
+- **Context says "not known yet".** That chat hasn't replied since you installed Sideglance.
+- **No progress bar for a task.** Claude doesn't know how far along it is, so any number would be a guess.
 
-## Update
+## Update or remove
 
 ```
 claude plugin update sideglance@sideglance
-```
-
-Then restart Claude Code.
-
-## Turn off or remove
-
-```
 claude plugin disable sideglance
 claude plugin uninstall sideglance
 ```
 
-## Develop
+Restart Claude Code after an update.
+
+## Working on it
 
 ```
-claude --plugin-dir .        # run from this folder
+claude --plugin-dir .
 claude plugin validate .
 claude plugin test .
 ```
 
-`hooks/register.tsx` draws the panel and runs the commands. `hooks/logic.ts` turns
-their output into data. `tests/` covers both.
+`hooks/register.tsx` draws the panel and runs the commands, `hooks/logic.ts` turns their
+output into data, and `tests/` covers both. [CHANGELOG.md](CHANGELOG.md) has the history.
 
 ## License
 
-[MIT](LICENSE) © Harsh Nandwana. This is an unofficial community project, not made or endorsed by Anthropic.
+[MIT](LICENSE), Harsh Nandwana. This is an unofficial project, not made or endorsed by Anthropic.
