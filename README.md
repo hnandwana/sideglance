@@ -118,13 +118,19 @@ doesn't alert you either. If Git is slow in a large project, the panel checks it
 
 ## Update or remove
 
+To update, run both of these in your shell, then restart Claude Code:
+
 ```
+claude plugin marketplace update sideglance
 claude plugin update sideglance@sideglance
+```
+
+To turn it off, or remove it:
+
+```
 claude plugin disable sideglance
 claude plugin uninstall sideglance
 ```
-
-Restart Claude Code after an update.
 
 ## Working on it
 
