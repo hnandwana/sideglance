@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { actionOf, ageText, barOf, clean, contextMeter, contextOf, folderOf, gitRestMs, labelOf, metersOf, newlyWaiting, nextRow, noteOf, parseAgents, parseFiles, projectOf, runOutText, sharedBy, shorten, summaryOf, untilText, withLines } from '../hooks/logic'
+import { actionOf, ageText, barOf, clean, contextMeter, contextOf, folderOf, gitRestMs, labelOf, metersOf, newlyWaiting, nextRow, noteOf, parseAgents, parseFiles, projectOf, refreshMsOf, runOutText, sharedBy, shorten, summaryOf, untilText, withLines } from '../hooks/logic'
 
 const PANE = {
   plugin: 'sideglance',
@@ -12,6 +12,9 @@ const PANE = {
     scroll: { offset: 0, bodyRows: 30 }, view: {},
   },
 } as const
+
+/** One refresh at the default speed. */
+const EVERY = 5000
 
 const SESSIONS = JSON.stringify([
   { sessionId: 'a', name: 'Review backend', cwd: '/w/api', status: 'idle' },
@@ -153,7 +156,7 @@ test('panel lists sessions, switches files on click, and rests when hidden', asy
   })
 
   await $.session.start({ cwd: '/w/api', surface: 'terminal', isInteractive: true })
-  await clock.advance(2000)
+  await clock.advance(EVERY - 1000)
   expect(listed).toBe(1)
   await clock.advance(1000)
   expect(listed).toBe(2)
@@ -184,7 +187,7 @@ test('panel lists sessions, switches files on click, and rests when hidden', asy
   expect(await ui.find({ type: 'Text', text: /5-hour.*62%/ })).toBeDefined()
 
   sessions = SESSIONS.replace('"busy"', '"waiting"')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(toasts).toEqual(['Fix login needs you'])
 
   isShown = false
@@ -256,7 +259,7 @@ test('context follows the selected session and is saved only when it changes', a
   const clock = mock.clock(on, { now: 1000 })
   const state = terminal(on, new Map<string, unknown>([['context:b', { percent: 35, at: 1000 }]]))
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect((state.stored.get('context:a') as any)?.percent).toBe(41)
   const writes = state.writes
@@ -272,7 +275,7 @@ test('context follows the selected session and is saved only when it changes', a
 
   // Compacted: no figure until the next reply, so the old one must not linger.
   state.percent = undefined
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.stored.has('context:a')).toBe(false)
   await ui.unmount()
 })
@@ -294,14 +297,14 @@ test('when the terminal holds another chat, the label, files and context go with
   const clock = mock.clock(on, { now: 1000 })
   const state = terminal(on, new Map<string, unknown>([['context:b', { percent: 35, at: 1000 }]]))
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /this chat · replied/ })).toBeDefined()
 
   // Just resumed: no figure of its own until a reply, so the stored one is shown and kept.
   state.own = 'b'
   state.percent = undefined
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /this chat · working/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /this chat · replied/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /^FILES CHANGED · web$/ })).toBeDefined()
@@ -335,13 +338,13 @@ test('a long name keeps its place in a narrow panel, and no session means no sec
   let sessions = JSON.stringify([{ sessionId: 'a', name: 'n'.repeat(80), cwd: '/w/api', status: 'idle' }])
   terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 30 } })
   const heading = await ui.find({ type: 'Text', text: /^› n+… · this chat$/ })
   expect([...(heading?.text ?? '')].length).toBe(30)
 
   sessions = '[]'
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /^›/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /FILES CHANGED/ })).toBeUndefined()
   await ui.unmount()
@@ -391,7 +394,7 @@ test('the panel shows the warning under its own limit only', async ($, on) => {
   const ui = await $.ui.mount(PANE)
   expect((await ui.findAll({ type: 'Text', text: /^ *may run out in/ })).length).toBe(1)
   state.limits = [{ kind: 'five_hour', percentUsed: 2, resetsAt: resetIn(5) }]
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /may run out/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -405,10 +408,10 @@ test('one sound plays when chats start waiting, and none while they go on waitin
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.sounds.length).toBe(0)
   sessions = waiting('b', 'c')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts.length).toBe(2)
   expect(state.sounds.length).toBe(1)
   await clock.advance(60000)
@@ -420,9 +423,9 @@ test('this chat waiting plays the sound too, without a message about itself', as
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('a')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.sounds.length).toBe(1)
   expect(state.toasts).toEqual([])
 })
@@ -432,9 +435,9 @@ test('a sound another terminal has just played is not played again', async ($, o
   let sessions = waiting()
   const state = terminal(on, new Map<string, unknown>([['alert:sound', NOW + 2000]]), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('b')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts).toEqual(['b needs you'])
   expect(state.sounds).toEqual([])
 })
@@ -445,12 +448,12 @@ test('a sound that cannot play leaves the message and the panel working', async 
   const state = terminal(on, new Map(), () => sessions)
   state.play = () => { throw new Error('no player') }
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('b')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts).toEqual(['b needs you'])
   const listed = state.listed
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.listed).toBe(listed + 1)
 })
 
@@ -459,9 +462,9 @@ test('with the sound turned off, the message still shows', { options: { sound: f
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('b')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts).toEqual(['b needs you'])
   expect(state.sounds).toEqual([])
 })
@@ -471,9 +474,9 @@ test('with alerts turned off, there is neither message nor sound', { options: { 
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('b')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts).toEqual([])
   expect(state.sounds).toEqual([])
 })
@@ -496,7 +499,7 @@ test('the panel says when the changed files are shared, and keeps them apart fro
   let sessions = FOLDERS('/w', '/w')
   terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^Shared by 2 chats in this folder$/ })).toBeDefined()
   const files = await ui.find({ key: 'files' })
@@ -505,7 +508,7 @@ test('the panel says when the changed files are shared, and keeps them apart fro
   expect(files?.text).not.toContain('Context')
 
   sessions = FOLDERS('/w', '/v')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /Shared by/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -515,10 +518,10 @@ test('an alert is not lost when storage is busy', async ($, on) => {
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   sessions = waiting('b')
   state.isStoreBusy = true
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.toasts).toEqual(['b needs you'])
   expect(state.sounds.length).toBe(1)
 })
@@ -534,16 +537,16 @@ test('bad output from Claude shows a message, keeps the list, and recovers', asy
   let sessions = SESSIONS
   terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   for (const bad of ['', 'oops', '{"a":1}', '[{"other":1}]']) {
     sessions = bad
-    await clock.advance(3000)
+    await clock.advance(EVERY)
     expect(await ui.find({ type: 'Text', text: /Please update Sideglance/ })).toBeDefined()
     expect(await ui.find({ key: 'b' })).toBeDefined()
   }
   sessions = SESSIONS
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /Please update/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -557,7 +560,7 @@ test('hundreds of chats and thousands of files still draw, in a very narrow pane
   state.files = Array.from({ length: 5000 }, (_, i) => `?? dir/file ${i}.ts\0`).join('')
   state.usageFails = true
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   for (const bodyColumns of [1, 24, 44, 200]) {
     const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns } })
     expect(await ui.find({ type: 'Text', text: /could not draw/ })).toBeUndefined()
@@ -612,14 +615,14 @@ test('says why there are no files when Git cannot help, and recovers', async ($,
   state.gitExit = 128
   state.gitError = 'fatal: not a git repository (or any of the parent directories): .git'
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^This folder is not in Git\.$/ })).toBeDefined()
   state.gitError = 'fatal: something else'
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /^Git could not read this folder\.$/ })).toBeDefined()
   state.gitExit = 0
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /^No changes since last commit$/ })).toBeDefined()
   await ui.unmount()
 })
@@ -631,7 +634,7 @@ test('a repository with no commit yet lists its files without line counts', asyn
   state.diff = '9\t0\tfirst.ts\0'
   state.diffExit = 128
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^\+ first\.ts$/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /\+9/ })).toBeUndefined()
@@ -643,11 +646,11 @@ test('runs only the commands SECURITY.md lists, Git without locks, hooks or moni
   const clock = mock.clock(on, { now: NOW })
   const state = terminal(on)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   // Nothing changed, so there is nothing to count.
   expect(state.runs.some(r => r.argv.includes('diff'))).toBe(false)
   state.files = ' M a.ts\0'
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(state.runs.some(r => r.argv.includes('diff'))).toBe(true)
   for (const { argv, init } of state.runs) {
     expect(init.timeoutMs).toBeGreaterThan(0)
@@ -666,14 +669,14 @@ test('when sessions cannot be listed it says so, keeps the list, and recovers', 
   const clock = mock.clock(on, { now: NOW })
   const state = terminal(on)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   state.claudeExit = 1
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /^Could not list sessions\. Retrying\.$/ })).toBeDefined()
   expect(await ui.find({ key: 'b' })).toBeDefined()
   state.claudeExit = 0
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(await ui.find({ type: 'Text', text: /Retrying/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -684,16 +687,16 @@ test('a slow check never overlaps another, and Git then rests ten times as long'
   let release = () => {}
   state.hold = new Promise<void>(resolve => { release = resolve })
   await $.session.start(START)
-  await clock.advance(4000)
+  await clock.advance(6000)
   expect(state.listed).toBe(1)
   expect(state.git).toBe(1)
   state.hold = undefined
   release()
-  // It took 4 seconds, so Git rests for 40 while the sessions are still checked.
-  await clock.advance(36000)
+  // It took 6 seconds, so Git rests for 60 while the sessions are still checked.
+  await clock.advance(54000)
   expect(state.listed).toBeGreaterThan(10)
   expect(state.git).toBe(1)
-  await clock.advance(9000)
+  await clock.advance(11000)
   expect(state.git).toBeGreaterThan(1)
 })
 
@@ -706,13 +709,46 @@ const every = async ($: any, on: any) => {
   await clock.advance(60000)
   return state.listed - first
 }
-test('refreshes every 3 seconds by default', async ($, on) => { expect(await every($, on)).toBe(20) })
-test('refreshes every 10 seconds when asked', { options: { refreshSeconds: '10' } }, async ($, on) => {
-  expect(await every($, on)).toBe(6)
+test('refreshes every 5 seconds by default', async ($, on) => { expect(await every($, on)).toBe(12) })
+for (const [refreshSeconds, times] of [['3', 20], ['5', 12], ['7', 8], ['10', 6], ['30', 2], ['60', 1], ['61', 12], ['fast', 12], ['', 12]] as const) {
+  test(`refreshes ${times} times a minute when set to "${refreshSeconds}"`, { options: { refreshSeconds } }, async ($, on) => {
+    expect(await every($, on)).toBe(times)
+  })
+}
+
+test('any speed from 3 to 60 seconds works, one saved as text by 1.0.0 too, and the rest fall back to 5', () => {
+  for (const [value, seconds] of [[3, 3], [7, 7], [60, 60], ['10', 10], ['30', 30], [7.4, 7], [7.5, 8]] as const) {
+    expect(refreshMsOf(value)).toBe(seconds * 1000)
+  }
+  for (const bad of [undefined, null, '', ' ', 'fast', 0, 2, 2.9, 61, 60.1, -5, NaN, Infinity, true, [], [7], {}]) {
+    expect(refreshMsOf(bad)).toBe(5000)
+  }
 })
-test('refreshes every 30 seconds when asked', { options: { refreshSeconds: '30' } }, async ($, on) => {
-  expect(await every($, on)).toBe(2)
-})
+
+for (const seconds of [3, 7, 60]) {
+  test(`at ${seconds} seconds two terminals still give one alert and one sound`, { options: { refreshSeconds: `${seconds}` } }, async ($, on) => {
+    const clock = mock.clock(on, { now: NOW })
+    let sessions = waiting()
+    const stored = new Map<string, unknown>()
+    const state = terminal(on, stored, () => sessions)
+    await $.session.start(START)
+    await clock.advance(seconds * 1000)
+    // The other terminal noticed the same wait just after this one's last look.
+    stored.set('alert:b', NOW + seconds * 1000)
+    stored.set('alert:sound', NOW + seconds * 1000)
+    sessions = waiting('b')
+    await clock.advance(seconds * 1000)
+    expect(state.toasts).toEqual([])
+    expect(state.sounds).toEqual([])
+    // A later wait is a new one.
+    sessions = waiting()
+    await clock.advance(seconds * 3000)
+    sessions = waiting('b')
+    await clock.advance(seconds * 1000)
+    expect(state.toasts).toEqual(['b needs you'])
+    expect(state.sounds.length).toBe(1)
+  })
+}
 
 test('a run without a screen checks nothing', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
@@ -746,7 +782,7 @@ test('the latest action is shared once a second at most, never a subagent\'s, an
   await $.tool.call({ tool: 'Read', file_path: '/w/a.ts' })
   await clock.advance(0)
   expect(action()).toBe('running a command')
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   expect(action()).toBe('reading a.ts')
   // Shared already: not written again.
   const writes = state.writes
@@ -760,7 +796,7 @@ test('without limits to show there is no usage section', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
   terminal(on)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /USAGE/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Looking for sessions/ })).toBeUndefined()
@@ -779,7 +815,7 @@ test('only the selected row is marked and bright, and only waiting chats are bol
   const clock = mock.clock(on, { now: NOW })
   terminal(on, new Map(), () => SESSIONS.replace('"busy"', '"waiting"').replace('Review backend', 'r'.repeat(80)))
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   const ui = await $.ui.mount(PANE)
   expect(await ui.find({ type: 'Text', text: /^›✓ $/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^ ◐ $/ })).toBeDefined()
@@ -800,7 +836,7 @@ test('bars turn yellow at 70% and red at 90%, and keep their size', async ($, on
   await $.session.start(START)
   for (const [percentUsed, color] of [[69, 'success'], [70, 'warning'], [89, 'warning'], [90, 'error']] as const) {
     state.limits = [{ kind: 'five_hour', percentUsed }]
-    await clock.advance(3000)
+    await clock.advance(EVERY)
     const ui = await $.ui.mount({ ...PANE, props: { ...PANE.props, bodyColumns: 36 } })
     const row = await ui.find({ type: 'Text', text: /^5-hour/ })
     expect((row?.text.match(/[█░]/g) ?? []).length).toBe(8)
@@ -809,12 +845,6 @@ test('bars turn yellow at 70% and red at 90%, and keep their size', async ($, on
     await ui.unmount()
   }
 })
-
-for (const refreshSeconds of ['0', '-5', '61', 'fast']) {
-  test(`an odd refresh setting (${refreshSeconds}) falls back to 3 seconds`, { options: { refreshSeconds } }, async ($, on) => {
-    expect(await every($, on)).toBe(20)
-  })
-}
 
 test('the panel opens by itself, once, and /sideglance is there to reopen it', async ($, on) => {
   const clock = mock.clock(on, { now: NOW })
@@ -830,10 +860,10 @@ test('a chat that waits again later alerts again', async ($, on) => {
   let sessions = waiting()
   const state = terminal(on, new Map(), () => sessions)
   await $.session.start(START)
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   for (const times of [1, 2]) {
     sessions = waiting('b')
-    await clock.advance(3000)
+    await clock.advance(EVERY)
     expect(state.toasts.length).toBe(times)
     expect(state.sounds.length).toBe(times)
     sessions = waiting()
@@ -849,7 +879,7 @@ test('a click during a slow check is answered as soon as that check ends', async
   const ui = await $.ui.mount(PANE)
   let release = () => {}
   state.hold = new Promise<void>(resolve => { release = resolve })
-  await clock.advance(3000)
+  await clock.advance(EVERY)
   await ui.press({ key: 'b' })
   expect(await ui.find({ type: 'Text', text: /^FILES CHANGED · api$/ })).toBeDefined()
   state.hold = undefined

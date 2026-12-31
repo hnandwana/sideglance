@@ -1,6 +1,6 @@
 {
   "name": "sideglance",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A small side panel for Claude Code: every session and its status, your usage limits, and changed files. Uses no tokens.",
   "author": { "name": "Harsh Nandwana" },
   "license": "MIT",
@@ -22,9 +22,8 @@
     "refreshSeconds": {
       "type": "string",
       "title": "Refresh every (seconds)",
-      "description": "How often the visible panel updates",
-      "options": ["3", "5", "10", "30"],
-      "default": "3"
+      "description": "A number from 3 to 60. Higher uses less CPU",
+      "default": "5"
     }
   }
 }

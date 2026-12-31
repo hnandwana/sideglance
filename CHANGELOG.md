@@ -3,6 +3,14 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.1.0 - 2026-12-31
+
+### Added
+- "Refresh every" takes any number from 3 to 60 seconds, and can be set as you install
+
+### Changed
+- Refreshes every 5 seconds by default instead of 3, to use less CPU. A speed you chose before is kept
+
 ## 1.0.0 - 2026-12-30
 First release.
 

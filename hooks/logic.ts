@@ -215,3 +215,12 @@ export const gitRestMs = (tookMs: number): number => (tookMs < 300 ? 0 : tookMs 
 /** How many open chats, the chosen one included, are in the folder its changed files come from. */
 export const sharedBy = (agents: Agent[], chosen: Agent): number =>
   agents.filter(a => a.cwd === chosen.cwd && (a.id === chosen.id || !ENDED.includes(a.label))).length
+
+/**
+ * The "Refresh every" setting in milliseconds; anything unusable means 5 seconds.
+ * The setting is text in plugin.json: as a number, a value saved by 1.0.0 stops the plugin from loading.
+ */
+export function refreshMsOf(setting: unknown): number {
+  const seconds = typeof setting === 'number' || typeof setting === 'string' ? Number(setting) : NaN
+  return (seconds >= 3 && seconds <= 60 ? Math.round(seconds) : 5) * 1000
+}

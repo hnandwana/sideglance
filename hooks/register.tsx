@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { ChangedFile, Label, Meter, Note, Snapshot } from '../types'
 import {
   actionOf, ageText, barOf, clean, contextMeter, contextOf, folderOf, gitRestMs, groupByProject, metersOf, newlyWaiting,
-  nextRow, noteOf, parseAgents, parseFiles, sharedBy, shorten, summaryOf, withLines,
+  nextRow, noteOf, parseAgents, parseFiles, refreshMsOf, sharedBy, shorten, summaryOf, withLines,
 } from './logic'
 
 const PANE = { id: 'sideglance', title: 'Agents', columns: 44 } as const
@@ -255,8 +255,7 @@ async function moveBy($: EngineInterface, by: 1 | -1): Promise<boolean> {
 export const register: Register = (on, options) => {
   hasAlerts = options.alerts !== false
   hasSound = options.sound !== false
-  const seconds = Number(options.refreshSeconds)
-  const refreshMs = (seconds >= 3 && seconds <= 60 ? seconds : 3) * 1000
+  const refreshMs = refreshMsOf(options.refreshSeconds)
   // Terminals notice the same wait up to one refresh apart.
   alertGapMs = refreshMs * 2 + 4000
 
