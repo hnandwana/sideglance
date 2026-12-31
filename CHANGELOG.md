@@ -3,6 +3,11 @@
 The format follows [Keep a Changelog](https://keepachangelog.com), and versions follow
 [Semantic Versioning](https://semver.org).
 
+## 1.2.0 - 2026-12-31
+
+### Changed
+- Above the message box, the usage limits are one line at the top, so they show without scrolling
+
 ## 1.1.0 - 2026-12-31
 
 ### Added

@@ -905,3 +905,51 @@ test('an action does not come back after its turn or its session has ended', asy
   await ($ as any).session.end({ reason: 'prompt_input_exit', sessionId: 'a' })
   expect(state.stored.has('note:a')).toBe(false)
 })
+
+const SMALL = { ...PANE, props: { ...PANE.props, bodyColumns: 96, placement: 'inline', scroll: { offset: 0, bodyRows: 11 } } } as const
+
+test('above the message box the limits are one line under the heading, not a section', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const state = terminal(on)
+  state.limits = [
+    { kind: 'five_hour', percentUsed: 30, resetsAt: resetIn(2) },
+    { kind: 'seven_day', percentUsed: 24, resetsAt: resetIn(76) },
+  ]
+  await $.session.start(START)
+  await clock.advance(0)
+  const ui = await $.ui.mount(SMALL)
+  expect(await ui.find({ type: 'Text', text: /^5-hour 30% in 2h 0m · Weekly 24% in 3d 4h$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /USAGE/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /may run out/ })).toBeUndefined()
+  await ui.unmount()
+  // Beside the chat nothing changes.
+  const full = await $.ui.mount(PANE)
+  expect(await full.find({ type: 'Text', text: /^USAGE · whole account$/ })).toBeDefined()
+  expect(await full.find({ type: 'Text', text: /30% in/ })).toBeUndefined()
+  await full.unmount()
+})
+
+test('the one line keeps the warning, the colours and the age, and goes when there are no limits', async ($, on) => {
+  const clock = mock.clock(on, { now: NOW })
+  const state = terminal(on)
+  state.limits = [
+    { kind: 'five_hour', percentUsed: 75, resetsAt: resetIn(2) },
+    { kind: 'seven_day', percentUsed: 95 },
+  ]
+  await $.session.start(START)
+  await clock.advance(11 * 60000)
+  state.limits = [
+    { kind: 'five_hour', percentUsed: 75, resetsAt: resetIn(3) },
+    { kind: 'seven_day', percentUsed: 95 },
+  ]
+  await clock.advance(EVERY)
+  const ui = await $.ui.mount(SMALL)
+  expect(await ui.find({ type: 'Text', text: /^5-hour 75% in 2h 49m, may run out in 44m · Weekly 95% · updated 11m ago$/ })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /^75%$/ }))?.props.color).toBe('warning')
+  expect((await ui.find({ type: 'Text', text: /^95%$/ }))?.props.color).toBe('error')
+  expect((await ui.find({ type: 'Text', text: /^, may run out in 44m$/ }))?.props.color).toBe('warning')
+  state.limits = []
+  await clock.advance(EVERY)
+  expect(await ui.find({ type: 'Text', text: /5-hour|Weekly|updated/ })).toBeUndefined()
+  await ui.unmount()
+})

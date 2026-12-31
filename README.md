@@ -36,6 +36,8 @@ least 144 columns wide. To turn fullscreen mode on, type `/tui fullscreen`.
 
 ![The panel in a smaller window, in a box above the message box](docs/small-window.png)
 
+There the usage limits take one line at the top. Scroll for the context and changed files.
+
 If it doesn't open by itself, type `/sideglance`. Once you have done that, it fits beside the
 chat from 110 columns.
 

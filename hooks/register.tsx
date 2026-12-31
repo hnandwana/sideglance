@@ -354,14 +354,16 @@ export const register: Register = (on, options) => {
     const sharers = current ? sharedBy(agents, current) : 0
     const isShared = sharers > 1 && note === ''
     const countOf = (n: number) => (n === 0 ? 'No changes' : n === 1 ? '1 file' : `${n} files`)
+    const colorOf = (percent: number) => (percent >= 90 ? 'error' : percent >= 70 ? 'warning' : 'success')
+    // Above the message box only about ten rows show, so the limits take one, at the top.
+    const isInline = e.props.placement === 'inline'
     const barWidth = Math.max(6, Math.min(12, width - 28))
     const meterRow = (m: Meter) => {
       const percent = m.percent ?? 0
       const bar = barOf(percent, barWidth)
-      const color = percent >= 90 ? 'error' : percent >= 70 ? 'warning' : 'success'
       return (
         <Text wrap="truncate-end">
-          {m.name.padEnd(8)}<Text color={color}>{bar.full}</Text><Text dimColor>{bar.empty}</Text>
+          {m.name.padEnd(8)}<Text color={colorOf(percent)}>{bar.full}</Text><Text dimColor>{bar.empty}</Text>
           {(m.percent === undefined ? '-' : `${m.percent}%`).padStart(5)}<Text dimColor>{`  ${m.note}`}</Text>
         </Text>
       )
@@ -374,6 +376,17 @@ export const register: Register = (on, options) => {
           <Text bold>AGENTS</Text>
           <Text dimColor>{summaryOf(agents)}</Text>
         </Box>
+        {isInline && limits.length > 0 && (
+          <Text wrap="truncate-end">
+            {limits.map((m, i) => (
+              <Text>
+                {`${i > 0 ? ' · ' : ''}${m.name} `}<Text color={colorOf(m.percent ?? 0)}>{`${m.percent}%`}</Text><Text dimColor>{m.note && ` ${m.note}`}</Text>
+                {m.warning && <Text color="warning">{`, ${m.warning}`}</Text>}
+              </Text>
+            ))}
+            <Text dimColor>{usageAge && ` · ${usageAge}`}</Text>
+          </Text>
+        )}
         {agents.length === 0 && error === '' && <Text dimColor>Looking for sessions...</Text>}
         {groups.map(group => (
           <Box key={`group-${group.project}`} flexDirection="column" marginTop={1}>
@@ -403,7 +416,7 @@ export const register: Register = (on, options) => {
             ))}
           </Box>
         ))}
-        {limits.length > 0 && (
+        {!isInline && limits.length > 0 && (
           <Box flexDirection="column" marginTop={1}>
             <Box justifyContent="space-between">
               <Text><Text bold>USAGE</Text><Text dimColor> · whole account</Text></Text>
