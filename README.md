@@ -43,7 +43,7 @@ chat from 110 columns.
 
 ## Reading the panel
 
-![The panel on its own](docs/panel.png)
+<img src="docs/panel.png" width="340" alt="The panel on its own">
 
 **Agents** lists your chats by project. `this chat` is the one in this terminal. A working
 chat also shows what it is doing.
@@ -110,13 +110,16 @@ doesn't alert you either. If Git is slow in a large project, the panel checks it
 
 ## Things that may look odd
 
-- **Two chats show the same files.** They are in the same folder, and Git tracks the folder,
-  not the chat. Start a chat with `claude -w name` to give it its own copy.
-- **Files you changed yourself are listed.** The panel shows everything since the last commit.
-- **No files at all.** The project isn't in Git.
-- **No usage limits.** They appear after the chat's first reply, and only on plans that have them.
-- **Context says "not known yet".** That chat hasn't replied since you installed Sideglance.
-- **No progress bar for a task.** Claude doesn't know how far along it is, so any number would be a guess.
+Two chats in the same folder show the same files, because Git tracks the folder and not the
+chat. Start a chat with `claude -w name` to give it its own copy. The list covers everything
+since the last commit, so files you changed yourself are in it too. If there are no files at
+all, the project isn't in Git.
+
+Usage limits appear after the chat's first reply, and only on plans that have them. Context
+says "not known yet" until the chat has replied at least once since you installed Sideglance.
+
+There is no progress bar for a task. Claude doesn't know how far along it is, so any number
+would be a guess.
 
 ## Update or remove
 
